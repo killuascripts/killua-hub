@@ -1,264 +1,133 @@
--- KILLUA HUB | Studio starter (legitimate experience only)
--- Install as a LocalScript in StarterPlayer > StarterPlayerScripts.
--- This file is intended for your own Roblox experience, not for injecting
--- cheats or automating gameplay in someone else's experience.
+-- KILLUA HUB | Lite v0.2.0
+-- Para uma experiência Roblox sua.
+-- Instale como LocalScript em StarterPlayer > StarterPlayerScripts.
+-- Interface leve: sem imagens, gradientes, loops ou animações.
 
 local Players = game:GetService("Players")
-local UserInputService = game:GetService("UserInputService")
-
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 
-local old = playerGui:FindFirstChild("KilluaHub")
+local old = playerGui:FindFirstChild("KilluaHubLite")
 if old then old:Destroy() end
 
-local COLORS = {
-    background = Color3.fromRGB(12, 16, 31),
-    panel = Color3.fromRGB(20, 28, 49),
-    accent = Color3.fromRGB(54, 174, 255),
-    text = Color3.fromRGB(235, 243, 255),
-    muted = Color3.fromRGB(145, 165, 190),
-}
-
 local gui = Instance.new("ScreenGui")
-gui.Name = "KilluaHub"
+gui.Name = "KilluaHubLite"
 gui.ResetOnSpawn = false
-gui.DisplayOrder = 20
 gui.Parent = playerGui
 
-local main = Instance.new("Frame")
-main.Name = "Main"
-main.Size = UDim2.fromOffset(560, 360)
-main.Position = UDim2.new(0.5, -280, 0.5, -180)
-main.BackgroundColor3 = COLORS.background
-main.BorderSizePixel = 0
-main.Parent = gui
-Instance.new("UICorner", main).CornerRadius = UDim.new(0, 14)
-local outline = Instance.new("UIStroke", main)
-outline.Color = COLORS.accent
-outline.Thickness = 1.5
-
-local header = Instance.new("TextLabel")
-header.Size = UDim2.new(1, -24, 0, 54)
-header.Position = UDim2.fromOffset(16, 0)
-header.BackgroundTransparency = 1
-header.Text = "⚡ KILLUA HUB"
-header.TextColor3 = COLORS.accent
-header.Font = Enum.Font.GothamBlack
-header.TextSize = 23
-header.TextXAlignment = Enum.TextXAlignment.Left
-header.Parent = main
-
-local subtitle = Instance.new("TextLabel")
-subtitle.Size = UDim2.new(1, -24, 0, 18)
-subtitle.Position = UDim2.fromOffset(18, 38)
-subtitle.BackgroundTransparency = 1
-subtitle.Text = "BLUE LIGHTNING  •  STUDIO STARTER"
-subtitle.TextColor3 = COLORS.muted
-subtitle.Font = Enum.Font.Gotham
-subtitle.TextSize = 9
-subtitle.TextXAlignment = Enum.TextXAlignment.Left
-subtitle.Parent = main
-
-local sidebar = Instance.new("Frame")
-sidebar.Position = UDim2.fromOffset(14, 66)
-sidebar.Size = UDim2.new(0, 142, 1, -80)
-sidebar.BackgroundColor3 = COLORS.panel
-sidebar.BorderSizePixel = 0
-sidebar.Parent = main
-Instance.new("UICorner", sidebar).CornerRadius = UDim.new(0, 10)
-
-local content = Instance.new("Frame")
-content.Position = UDim2.fromOffset(168, 66)
-content.Size = UDim2.new(1, -182, 1, -80)
-content.BackgroundTransparency = 1
-content.Parent = main
-
-local pages = {}
-local function makePage(name)
-    local page = Instance.new("Frame")
-    page.Name = name
-    page.Size = UDim2.fromScale(1, 1)
-    page.BackgroundTransparency = 1
-    page.Visible = false
-    page.Parent = content
-    pages[name] = page
-    return page
+local function corner(object, radius)
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, radius)
+    c.Parent = object
 end
 
-local function label(parent, text, y, size, color)
-    local item = Instance.new("TextLabel")
-    item.Position = UDim2.fromOffset(8, y)
-    item.Size = UDim2.new(1, -16, 0, size + 10)
-    item.BackgroundTransparency = 1
-    item.Text = text
-    item.TextColor3 = color or COLORS.text
-    item.Font = Enum.Font.GothamSemibold
-    item.TextSize = size
-    item.TextXAlignment = Enum.TextXAlignment.Left
-    item.Parent = parent
-    return item
-end
+local toggle = Instance.new("TextButton")
+toggle.Name = "OpenButton"
+toggle.Size = UDim2.fromOffset(42, 42)
+toggle.Position = UDim2.new(0, 10, 0.5, -21)
+toggle.BackgroundColor3 = Color3.fromRGB(22, 30, 48)
+toggle.TextColor3 = Color3.fromRGB(90, 190, 255)
+toggle.Text = "K"
+toggle.TextSize = 20
+toggle.Font = Enum.Font.GothamBold
+toggle.Parent = gui
+corner(toggle, 9)
 
-local function button(parent, text, y, callback)
-    local item = Instance.new("TextButton")
-    item.Position = UDim2.fromOffset(8, y)
-    item.Size = UDim2.new(1, -16, 0, 38)
-    item.BackgroundColor3 = COLORS.panel
-    item.BorderSizePixel = 0
-    item.Text = text
-    item.TextColor3 = COLORS.text
-    item.Font = Enum.Font.GothamSemibold
-    item.TextSize = 13
-    item.AutoButtonColor = true
-    item.Parent = parent
-    Instance.new("UICorner", item).CornerRadius = UDim.new(0, 8)
-    item.MouseButton1Click:Connect(callback)
-    return item
-end
+local panel = Instance.new("Frame")
+panel.Name = "Panel"
+panel.Size = UDim2.fromOffset(210, 154)
+panel.Position = UDim2.new(0, 60, 0.5, -77)
+panel.BackgroundColor3 = Color3.fromRGB(18, 24, 38)
+panel.BorderSizePixel = 0
+panel.Visible = false
+panel.Parent = gui
+corner(panel, 8)
 
-local home = makePage("Home")
-label(home, "Bem-vindo ao KILLUA HUB", 8, 20, COLORS.accent)
-label(home, "Estrutura inicial para desenvolver sua própria experiência Roblox.", 42, 12, COLORS.muted)
-label(home, "Use as abas para testar configurações locais do personagem.", 68, 11, COLORS.muted)
+local stroke = Instance.new("UIStroke")
+stroke.Color = Color3.fromRGB(65, 155, 225)
+stroke.Thickness = 1
+stroke.Parent = panel
 
-local playerPage = makePage("Player")
-label(playerPage, "PLAYER SETTINGS", 8, 18, COLORS.accent)
-local speed = 16
-local jump = 50
-local function applyCharacterSettings()
-    local character = player.Character
-    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-    if humanoid then
-        humanoid.WalkSpeed = speed
-        humanoid.UseJumpPower = true
-        humanoid.JumpPower = jump
-    end
-end
-
-local speedText = label(playerPage, "WalkSpeed: 16", 44, 13)
-button(playerPage, "Aumentar velocidade (+2)", 76, function()
-    speed = math.clamp(speed + 2, 8, 32)
-    speedText.Text = "WalkSpeed: " .. speed
-    applyCharacterSettings()
-end)
-button(playerPage, "Diminuir velocidade (-2)", 120, function()
-    speed = math.clamp(speed - 2, 8, 32)
-    speedText.Text = "WalkSpeed: " .. speed
-    applyCharacterSettings()
-end)
-
-local jumpText = label(playerPage, "JumpPower: 50", 166, 13)
-button(playerPage, "Aumentar pulo (+5)", 198, function()
-    jump = math.clamp(jump + 5, 25, 80)
-    jumpText.Text = "JumpPower: " .. jump
-    applyCharacterSettings()
-end)
-button(playerPage, "Diminuir pulo (-5)", 242, function()
-    jump = math.clamp(jump - 5, 25, 80)
-    jumpText.Text = "JumpPower: " .. jump
-    applyCharacterSettings()
-end)
-button(playerPage, "Restaurar padrões", 286, function()
-    speed, jump = 16, 50
-    speedText.Text = "WalkSpeed: 16"
-    jumpText.Text = "JumpPower: 50"
-    applyCharacterSettings()
-end)
-
-local info = makePage("Info")
-label(info, "ABOUT KILLUA HUB", 8, 18, COLORS.accent)
-label(info, "Versão: 0.1.0", 46, 13)
-label(info, "Ambiente: Roblox Studio / experiência própria", 74, 12, COLORS.muted)
-label(info, "As opções desta versão alteram apenas o personagem no seu próprio jogo.", 104, 11, COLORS.muted)
-
-local function showPage(name)
-    for pageName, page in pairs(pages) do
-        page.Visible = pageName == name
-    end
-end
-
-for index, name in ipairs({"Home", "Player", "Info"}) do
-    local tab = Instance.new("TextButton")
-    tab.Position = UDim2.fromOffset(8, 10 + (index - 1) * 46)
-    tab.Size = UDim2.new(1, -16, 0, 38)
-    tab.BackgroundColor3 = COLORS.background
-    tab.BorderSizePixel = 0
-    tab.Text = name
-    tab.TextColor3 = COLORS.text
-    tab.Font = Enum.Font.GothamSemibold
-    tab.TextSize = 13
-    tab.Parent = sidebar
-    Instance.new("UICorner", tab).CornerRadius = UDim.new(0, 8)
-    tab.MouseButton1Click:Connect(function()
-        showPage(name)
-    end)
-end
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -42, 0, 32)
+title.Position = UDim2.fromOffset(10, 4)
+title.BackgroundTransparency = 1
+title.Text = "KILLUA HUB LITE"
+title.TextColor3 = Color3.fromRGB(100, 190, 255)
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Font = Enum.Font.GothamBold
+title.TextSize = 13
+title.Parent = panel
 
 local close = Instance.new("TextButton")
-close.Size = UDim2.fromOffset(30, 30)
-close.Position = UDim2.new(1, -42, 0, 12)
-close.BackgroundColor3 = COLORS.panel
+close.Size = UDim2.fromOffset(28, 28)
+close.Position = UDim2.new(1, -33, 0, 4)
+close.BackgroundTransparency = 1
 close.Text = "×"
-close.TextColor3 = COLORS.text
+close.TextColor3 = Color3.fromRGB(230, 235, 245)
 close.TextSize = 20
-close.Font = Enum.Font.GothamBold
-close.Parent = main
-Instance.new("UICorner", close).CornerRadius = UDim.new(0, 8)
-close.MouseButton1Click:Connect(function()
-    gui.Enabled = false
+close.Font = Enum.Font.Gotham
+close.Parent = panel
+
+local status = Instance.new("TextLabel")
+status.Size = UDim2.new(1, -20, 0, 22)
+status.Position = UDim2.fromOffset(10, 38)
+status.BackgroundTransparency = 1
+status.TextColor3 = Color3.fromRGB(205, 215, 230)
+status.TextXAlignment = Enum.TextXAlignment.Left
+status.Font = Enum.Font.Gotham
+status.TextSize = 12
+status.Parent = panel
+
+local speed = 16
+local function applySpeed()
+    local character = player.Character
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    if humanoid then humanoid.WalkSpeed = speed end
+    status.Text = "Velocidade: " .. speed
+end
+
+local function makeButton(text, x, callback)
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.fromOffset(58, 34)
+    b.Position = UDim2.fromOffset(x, 78)
+    b.BackgroundColor3 = Color3.fromRGB(34, 48, 70)
+    b.TextColor3 = Color3.fromRGB(240, 245, 255)
+    b.Text = text
+    b.TextSize = 12
+    b.Font = Enum.Font.GothamSemibold
+    b.Parent = panel
+    corner(b, 6)
+    b.Activated:Connect(callback)
+end
+
+makeButton("-2", 10, function()
+    speed = math.clamp(speed - 2, 8, 32)
+    applySpeed()
 end)
 
-local reopen = Instance.new("TextButton")
-reopen.Size = UDim2.fromOffset(46, 46)
-reopen.Position = UDim2.new(0, 18, 0.5, -23)
-reopen.BackgroundColor3 = COLORS.background
-reopen.Text = "⚡"
-reopen.TextColor3 = COLORS.accent
-reopen.TextSize = 24
-reopen.Font = Enum.Font.GothamBlack
-reopen.Visible = false
-reopen.Parent = gui
-Instance.new("UICorner", reopen).CornerRadius = UDim.new(1, 0)
-local reopenStroke = Instance.new("UIStroke", reopen)
-reopenStroke.Color = COLORS.accent
-close.MouseButton1Click:Connect(function()
-    reopen.Visible = true
-end)
-reopen.MouseButton1Click:Connect(function()
-    gui.Enabled = true
-    reopen.Visible = false
+makeButton("+2", 76, function()
+    speed = math.clamp(speed + 2, 8, 32)
+    applySpeed()
 end)
 
--- Drag the panel with the mouse or touch.
-local dragging, dragInput, dragStart, startPosition
-header.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-        dragging = true
-        dragStart = input.Position
-        startPosition = main.Position
-        input.Changed:Connect(function()
-            if input.UserInputState == Enum.UserInputState.End then dragging = false end
-        end)
-    end
+makeButton("Reset", 142, function()
+    speed = 16
+    applySpeed()
 end)
-header.InputChanged:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
-        dragInput = input
-    end
+
+toggle.Activated:Connect(function()
+    panel.Visible = not panel.Visible
 end)
-UserInputService.InputChanged:Connect(function(input)
-    if dragging and input == dragInput then
-        local delta = input.Position - dragStart
-        main.Position = UDim2.new(startPosition.X.Scale, startPosition.X.Offset + delta.X,
-            startPosition.Y.Scale, startPosition.Y.Offset + delta.Y)
-    end
+
+close.Activated:Connect(function()
+    panel.Visible = false
 end)
 
 player.CharacterAdded:Connect(function()
-    task.wait(0.5)
-    applyCharacterSettings()
+    task.wait(0.2)
+    applySpeed()
 end)
 
-showPage("Home")
-print("[KILLUA HUB] Studio starter carregado.")
+status.Text = "Velocidade: " .. speed
+print("[KILLUA HUB LITE] carregado")
