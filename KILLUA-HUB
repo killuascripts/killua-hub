@@ -16,9 +16,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local LP = Players.LocalPlayer
 local CONFIG_FILE = "redz_hub_config.json"
-local VERSION = "1.0.4"
+local VERSION = "1.0.5"
 local DISCORD = "https://discord.gg/redzhub"
 local windowAlive = true
+local UI = {}
+local Visual = {}
 
 --======================= FLAGS ===============================
 local Flags = {
@@ -26,7 +28,7 @@ local Flags = {
     AutoFarmLevel=false, FarmMethod="Melee", FarmDistance=60, FarmMob="Nearest",
     AutoFarmMoney=false, AutoChestFarm=false, AutoFarmBoss=false, BossName="",
     AutoFarmMaterials=false, BringMob=false, KillAura=false, KillAuraRange=45,
-    AutoClicker=false, ClickCPS=8, BountyFarm=false, AutoRaidFarm=false,
+    AutoClicker=false, ClickCPS=8, BountyFarm=false, AutoRaidFarm=false, AutoUnlock=false,
     -- fishing
     AutoFish=false, Bait="Basic Bait", MaxBaits=90, AutoBuyBaits=false, AutoReel=false,
     AutoSellFish=false, IgnoreCommonFish=false,
@@ -40,7 +42,7 @@ local Flags = {
     -- hop
     AutoHopRegion=false, Region="SG", AutoHopRare=false, AutoReconnect=false, AntiAFK=false,
     -- stats
-    AutoAllocate=false, StatMelee=1, StatDefense=1, StatSword=1, StatGun=1, StatFruit=1, StatBloxFruit=1,
+    AutoAllocate=false, StatMelee=1, StatDefense=1, StatSword=1, StatGun=1, StatFruit=1,
     -- visual
     ESPPlayers=false, ESPMobs=false, ESPChests=false, ESPFruits=false, ESPNPCs=false,
     ESPRange=1000, Fullbright=false, NoFog=false, RemoveWater=false, FPSBoost=false,
@@ -142,8 +144,7 @@ local function getChests()
     for _, o in ipairs(workspace:GetDescendants()) do
         if o:IsA("ProximityPrompt") and o.Parent then
             local p = o.Parent
-            local name = string.lower(p.Name)
-            if string.find(name, "chest") then table.insert(list, p) end
+            if string.find(string.lower(p.Name), "chest") then table.insert(list, p) end
         end
     end
     return list
@@ -222,7 +223,6 @@ local Theme = {
     on = Color3.fromRGB(96, 118, 255),
 }
 
-local UI = { Toast = nil }
 local connections = {}
 
 local function make(class, props)
@@ -248,7 +248,6 @@ local gui = make("ScreenGui", {
 pcall(function() gui.Parent = game:GetService("CoreGui") end)
 if not gui.Parent then gui.Parent = LP:WaitForChild("PlayerGui") end
 
--- blur
 local blur = make("BlurEffect", { Size = 12, Parent = Lighting })
 
 --=========== janela ===========
@@ -261,7 +260,9 @@ local win = make("Frame", {
 })
 corner(win, 14)
 stroke(win, Theme.stroke, 1)
-make("UIShadow", { Parent = win, BlurSize = 26, Transparency = 0.55, Color = Color3.new(0, 0, 0) })
+pcall(function()
+    make("UIShadow", { Parent = win, BlurSize = 26, Transparency = 0.55, Color = Color3.new(0, 0, 0) })
+end)
 
 -- barra de titulo
 local bar = make("Frame", {
@@ -273,7 +274,7 @@ local bar = make("Frame", {
 corner(bar, 14)
 make("Frame", { Size = UDim2.new(1, 0, 0, 14), Position = UDim2.new(0, 0, 1, -14), BackgroundColor3 = Theme.panel, BorderSizePixel = 0, Parent = bar })
 
-local logo = make("TextLabel", {
+make("TextLabel", {
     Text = "redz Hub",
     Font = Enum.Font.GothamBlack,
     TextSize = 17,
@@ -297,7 +298,7 @@ make("TextLabel", {
 })
 
 local closeBtn = make("TextButton", {
-    Text = "✕",
+    Text = "X",
     Font = Enum.Font.GothamBold,
     TextSize = 14,
     TextColor3 = Theme.dim,
@@ -310,7 +311,7 @@ local closeBtn = make("TextButton", {
 corner(closeBtn, 7)
 
 local minBtn = make("TextButton", {
-    Text = "–",
+    Text = "-",
     Font = Enum.Font.GothamBold,
     TextSize = 16,
     TextColor3 = Theme.dim,
@@ -322,24 +323,26 @@ local minBtn = make("TextButton", {
 })
 corner(minBtn, 7)
 
--- arrastar janela
+-- arrastar janela (mouse + toque)
 do
     local dragging, startPos, startMouse
     bar.InputBegan:Connect(function(i)
-        if i.UserInputType == Enum.UserInputType.MouseButton1 then
+        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
             dragging = true
             startMouse = i.Position
             startPos = win.Position
         end
     end)
-    UIS.InputChanged:Connect(function(i)
-        if dragging and i.UserInputType == Enum.UserInputType.MouseMovement then
+    connections[#connections + 1] = UIS.InputChanged:Connect(function(i)
+        if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
             local d = i.Position - startMouse
             win.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
         end
     end)
-    UIS.InputEnded:Connect(function(i)
-        if i.UserInputType == Enum.UserInputType.MouseButton1 then dragging = false end
+    connections[#connections + 1] = UIS.InputEnded:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+            dragging = false
+        end
     end)
 end
 
@@ -371,20 +374,15 @@ local content = make("Frame", {
     BackgroundTransparency = 1,
     Parent = win,
 })
-local pageScroll = make("ScrollingFrame", {
+
+-- holder das abas (sem layout, para nao empilhar)
+local pageHolder = make("Frame", {
     Size = UDim2.new(1, -24, 1, -16),
     Position = UDim2.new(0, 14, 0, 8),
     BackgroundTransparency = 1,
-    BorderSizePixel = 0,
-    ScrollBarThickness = 3,
-    ScrollBarImageColor3 = Theme.stroke,
-    CanvasSize = UDim2.new(0, 0, 0, 0),
     Parent = content,
 })
-make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = pageScroll })
-pageScroll.ChildAdded:Connect(function()
-    task.defer(function() pageScroll.CanvasSize = UDim2.new(0, 0, 0, pageScroll.UIListLayout.AbsoluteContentSize.Y + 20) end)
-end)
+local pageScroll = pageHolder
 
 --=========== componentes ===========
 local Tabs = {}
@@ -401,7 +399,7 @@ local function selectTab(name)
         t.bar.Visible = on
     end
     activeTab = name
-    pageScroll.CanvasPosition = Vector2.new(0, 0)
+    if Tabs[name] then Tabs[name].page.CanvasPosition = Vector2.new(0, 0) end
 end
 
 local function addTab(name, icon)
@@ -437,13 +435,14 @@ local function addTab(name, icon)
     })
     local page = make("ScrollingFrame", {
         Size = UDim2.new(1, 0, 1, 0),
+        Position = UDim2.new(0, 0, 0, 0),
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
         ScrollBarThickness = 3,
         ScrollBarImageColor3 = Theme.stroke,
         CanvasSize = UDim2.new(0, 0, 0, 0),
         Visible = false,
-        Parent = pageScroll,
+        Parent = pageHolder,
     })
     make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = page })
     page.ChildAdded:Connect(function()
@@ -484,7 +483,7 @@ local function addSection(page, title)
         Parent = head,
     })
     local arrow = make("TextLabel", {
-        Text = "▾",
+        Text = "v",
         Font = Enum.Font.GothamBold,
         TextSize = 13,
         TextColor3 = Theme.dim,
@@ -503,7 +502,7 @@ local function addSection(page, title)
     local open = true
     head.MouseButton1Click:Connect(function()
         open = not open
-        arrow.Text = open and "▾" or "▸"
+        arrow.Text = open and "v" or ">"
         local target = open and (body.UIListLayout.AbsoluteContentSize.Y + 40) or 34
         TweenService:Create(sec, TweenInfo.new(0.18), { Size = UDim2.new(1, -4, 0, target) }):Play()
     end)
@@ -596,13 +595,20 @@ local function addSlider(parent, label, min, max, default, callback)
         set(min + rel * (max - min))
     end
     track.InputBegan:Connect(function(i)
-        if i.UserInputType == Enum.UserInputType.MouseButton1 then dragging = true; fromX(i.Position.X) end
+        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            fromX(i.Position.X)
+        end
     end)
     connections[#connections + 1] = UIS.InputChanged:Connect(function(i)
-        if dragging and i.UserInputType == Enum.UserInputType.MouseMovement then fromX(i.Position.X) end
+        if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+            fromX(i.Position.X)
+        end
     end)
     connections[#connections + 1] = UIS.InputEnded:Connect(function(i)
-        if i.UserInputType == Enum.UserInputType.MouseButton1 then dragging = false end
+        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+            dragging = false
+        end
     end)
     return r
 end
@@ -640,6 +646,8 @@ local function addDropdown(parent, label, options, default, callback)
     })
     corner(search, 5)
 
+    local sec = parent.Parent
+    local closeList
     local entries = {}
     local function build(filter)
         for _, e in ipairs(entries) do e:Destroy() end
@@ -656,7 +664,7 @@ local function addDropdown(parent, label, options, default, callback)
                 corner(b, 5)
                 b.MouseButton1Click:Connect(function()
                     head.Text = "  " .. opt
-                    list.Visible = false
+                    closeList()
                     task.spawn(callback, opt)
                 end)
                 table.insert(entries, b)
@@ -667,9 +675,21 @@ local function addDropdown(parent, label, options, default, callback)
     end
     build("")
     search:GetPropertyChangedSignal("Text"):Connect(function() build(search.Text) end)
+    function closeList()
+        list.Visible = false
+        sec.ClipsDescendants = true
+        sec.Size = UDim2.new(1, -4, 0, parent.UIListLayout.AbsoluteContentSize.Y + 40)
+    end
     head.MouseButton1Click:Connect(function()
         list.Visible = not list.Visible
-        if list.Visible then search.Text = ""; build("") end
+        if list.Visible then
+            search.Text = ""
+            build("")
+            sec.ClipsDescendants = false
+            sec.Size = UDim2.new(1, -4, 0, parent.UIListLayout.AbsoluteContentSize.Y + 170)
+        else
+            closeList()
+        end
     end)
     return r
 end
@@ -731,39 +751,41 @@ local wm = make("Frame", {
 corner(wm, 6)
 stroke(wm, Theme.accent, 1)
 make("TextLabel", {
-    Text = "redz Hub  •  " .. VERSION, Font = Enum.Font.GothamBold, TextSize = 11,
+    Text = "redz Hub  -  " .. VERSION, Font = Enum.Font.GothamBold, TextSize = 11,
     TextColor3 = Theme.text, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, 0), Parent = wm,
 })
 do
     local dragging, startPos, startMouse
     wm.InputBegan:Connect(function(i)
-        if i.UserInputType == Enum.UserInputType.MouseButton1 then
+        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
             dragging = true; startMouse = i.Position; startPos = wm.Position
         end
     end)
     connections[#connections + 1] = UIS.InputChanged:Connect(function(i)
-        if dragging and i.UserInputType == Enum.UserInputType.MouseMovement then
+        if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
             local d = i.Position - startMouse
             wm.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
         end
     end)
     connections[#connections + 1] = UIS.InputEnded:Connect(function(i)
-        if i.UserInputType == Enum.UserInputType.MouseButton1 then dragging = false end
+        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+            dragging = false
+        end
     end)
 end
 
 --=========== abas ===========
-local pgFarm      = addTab("Farm", "⚔")
-local pgFishing   = addTab("Fishing", "🎣")
-local pgIslands   = addTab("Islands", "🗺")
-local pgQuests    = addTab("Quests/Items", "📜")
-local pgFruit     = addTab("Fruit/Raid", "🍎")
-local pgHop       = addTab("Hop", "🔁")
-local pgStats     = addTab("Stats", "📊")
-local pgTeleport  = addTab("Teleport", "✈")
-local pgVisual    = addTab("Visual", "👁")
-local pgShop      = addTab("Shop", "🛒")
-local pgMisc      = addTab("Misc", "⚙")
+local pgFarm      = addTab("Farm", "F")
+local pgFishing   = addTab("Fishing", "P")
+local pgIslands   = addTab("Islands", "I")
+local pgQuests    = addTab("Quests/Items", "Q")
+local pgFruit     = addTab("Fruit/Raid", "R")
+local pgHop       = addTab("Hop", "H")
+local pgStats     = addTab("Stats", "S")
+local pgTeleport  = addTab("Teleport", "T")
+local pgVisual    = addTab("Visual", "V")
+local pgShop      = addTab("Shop", "SH")
+local pgMisc      = addTab("Misc", "M")
 selectTab("Farm")
 
 --======================= MÓDULOS =============================
@@ -795,9 +817,11 @@ addToggle(sFarm2, "Auto Chest Farm", Flags.AutoChestFarm, bind("AutoChestFarm", 
     if not alive() then return end
     local r = hrp(); if not r then return end
     for _, c in ipairs(getChests()) do
-        if c.PrimaryPart or c:FindFirstChild("Handle") then
-            local p = (c:FindFirstChild("Handle") and c.Handle.Position) or c.PrimaryPart.Position
-            if (p - r.Position).Magnitude < 400 then tpTo(CFrame.new(p)); openChest(c); break end
+        local part = c:FindFirstChild("Handle") or c.PrimaryPart
+        if part then
+            if (part.Position - r.Position).Magnitude < 400 then
+                tpTo(CFrame.new(part.Position)); openChest(c); break
+            end
         end
     end
 end))
@@ -939,8 +963,15 @@ local Islands = {
     { "Floating Turtle", 3000, Vector3.new(-3000, 200, 500) },
 }
 local sIsl = addSection(pgIslands, "Teleporte de ilha")
+for _, isl in ipairs(Islands) do
+    addButton(sIsl, isl[1] .. "  (nv. " .. isl[2] .. ")", function()
+        tpTo(CFrame.new(isl[3]))
+        notify("TP: " .. isl[1])
+    end)
+end
 local sIsl2 = addSection(pgIslands, "Ações")
-addToggle(sIsl2, "Auto Unlock de ilhas", false, function(s)
+addToggle(sIsl2, "Auto Unlock de ilhas", Flags.AutoUnlock, function(s)
+    Flags.AutoUnlock = s
     if not s then return end
     task.spawn(function()
         while Flags.AutoUnlock and windowAlive do
@@ -964,12 +995,12 @@ local sQ = addSection(pgQuests, "Auto Quest")
 addToggle(sQ, "Skip Quests", Flags.SkipQuests, bind("SkipQuests", 1.5, function()
     invoke("SkipQuest")
 end))
-addToggle(sQ, "Auto Quest — Skip", Flags.AutoQuestSkip, bind("AutoQuestSkip", 2, function() invoke("SkipQuest") end))
-addToggle(sQ, "Auto Quest — Get", Flags.AutoQuestGet, bind("AutoQuestGet", 3, function()
+addToggle(sQ, "Auto Quest - Skip", Flags.AutoQuestSkip, bind("AutoQuestSkip", 2, function() invoke("SkipQuest") end))
+addToggle(sQ, "Auto Quest - Get", Flags.AutoQuestGet, bind("AutoQuestGet", 3, function()
     if not alive() then return end
     invoke("GetQuest")
 end))
-addToggle(sQ, "Auto Quest — Complete", Flags.AutoQuestComplete, bind("AutoQuestComplete", 1.5, function()
+addToggle(sQ, "Auto Quest - Complete", Flags.AutoQuestComplete, bind("AutoQuestComplete", 1.5, function()
     if not alive() then return end
     invoke("CompleteQuest")
 end))
@@ -996,7 +1027,9 @@ addToggle(sQ3, "Auto Collect Fruit", Flags.AutoCollectFruit, bind("AutoCollectFr
         local h = f:FindFirstChild("Handle")
         if h and (h.Position - r.Position).Magnitude < 500 then
             tpTo(h.CFrame)
-            pcall(function() firetouchinterest(h, r, 0); firetouchinterest(h, r, 1) end)
+            if firetouchinterest then
+                pcall(function() firetouchinterest(h, r, 0); firetouchinterest(h, r, 1) end)
+            end
             break
         end
     end
@@ -1005,7 +1038,7 @@ addToggle(sQ3, "Auto Store Fruit", Flags.AutoStoreFruit, bind("AutoStoreFruit", 
     local bp = LP:FindFirstChild("Backpack")
     if not bp then return end
     for _, t in ipairs(bp:GetChildren()) do
-        if t:IsA("Tool") and (t:GetAttribute("ToolType") == "Blox Fruit") then
+        if t:IsA("Tool") and t:GetAttribute("ToolType") == "Blox Fruit" then
             invoke("StoreFruit", t.Name)
         end
     end
@@ -1048,7 +1081,9 @@ addToggle(sF2, "Fruit Sniper", Flags.FruitSniper, function(s)
                 end
             end
         end)
-    else stopLoop("FruitSniper") end
+    else
+        stopLoop("FruitSniper")
+    end
 end)
 addToggle(sF2, "Auto Awaken", Flags.AutoAwaken, bind("AutoAwaken", 4, function() invoke("AwakenFruit") end))
 addToggle(sF2, "Auto Roll", Flags.AutoRoll, bind("AutoRoll", 4, function() invoke("Cousin", "Reroll") end))
@@ -1101,17 +1136,17 @@ addToggle(sH, "Auto Reconnect", Flags.AutoReconnect, function(s)
     Flags.AutoReconnect = s
     if not s then return end
     runLoop("AutoReconnect", 5, function()
-        local map = workspace:FindFirstChild("Map") or workspace:FindFirstChild("Workspace")
+        local map = workspace:FindFirstChild("Map")
         if not map then
             task.wait(20)
-            if not (workspace:FindFirstChild("Map")) then TeleportService:Teleport(game.PlaceId, LP) end
+            if not workspace:FindFirstChild("Map") then TeleportService:Teleport(game.PlaceId, LP) end
         end
     end)
 end)
 addToggle(sH, "Anti AFK", Flags.AntiAFK, function(s)
     Flags.AntiAFK = s
     if s then
-        LP.Idled:Connect(function()
+        connections[#connections + 1] = LP.Idled:Connect(function()
             pcall(function() VirtualUser:CaptureController(); VirtualUser:ClickButton2(Vector2.new()) end)
         end)
     end
@@ -1173,7 +1208,6 @@ end)
 ------------- VISUAL -----------
 local espFolder = make("Folder", { Name = "redzESP", Parent = workspace })
 local espObjs = {}
-local Visual = {}
 
 local function addESP(obj, color, text)
     if not obj or not obj.Parent then return end
@@ -1199,15 +1233,20 @@ local function addESP(obj, color, text)
             if not target then break end
             task.wait(0.5)
         end
-        hl:Destroy(); bill:Destroy()
+        hl:Destroy()
+        bill:Destroy()
         espObjs[obj] = nil
     end)
     espObjs[obj] = { hl = hl, bill = bill }
 end
 
 function Visual.refreshESP()
-    for obj, data in pairs(espObjs) do data.hl:Destroy(); data.bill:Destroy(); espObjs[obj] = nil end
-    if not (Flags.ESPPlayers or Flags.ESPMobs or Flags.ESPChests or Flags.ESPFruits or Flags.ESPNPCs) then return end
+    for obj, data in pairs(espObjs) do
+        pcall(function() data.hl:Destroy() end)
+        pcall(function() data.bill:Destroy() end)
+        espObjs[obj] = nil
+    end
+    if not (Flags.ESPPlayers or Flags.ESPMobs or Flags.ESPChests or Flags.ESPFruits or Flags.ESPNPCs or Flags.ItemESP) then return end
     if Flags.ESPPlayers then
         for _, p in ipairs(Players:GetPlayers()) do
             if p ~= LP and p.Character then addESP(p.Character, Color3.fromRGB(96, 118, 255)) end
@@ -1219,7 +1258,7 @@ function Visual.refreshESP()
     if Flags.ESPChests then
         for _, c in ipairs(getChests()) do addESP(c, Color3.fromRGB(255, 200, 60)) end
     end
-    if Flags.ESPFruits then
+    if Flags.ESPFruits or Flags.ItemESP then
         for _, f in ipairs(getFruits()) do addESP(f, Color3.fromRGB(120, 255, 140)) end
     end
     if Flags.ESPNPCs then
@@ -1239,11 +1278,9 @@ addSlider(sV, "Distância máxima", 50, 5000, 1000, function(v) Flags.ESPRange =
 local sV2 = addSection(pgVisual, "Ambiente")
 addToggle(sV2, "Fullbright", Flags.Fullbright, function(s)
     Flags.Fullbright = s
-    if s then
-        Lighting.Brightness = 2; Lighting.ClockTime = 14; Lighting.FogEnd = 100000
-    else
-        Lighting.Brightness = 2; Lighting.FogEnd = 100000
-    end
+    Lighting.Brightness = 2
+    Lighting.ClockTime = 14
+    Lighting.FogEnd = s and 1000000 or 100000
 end)
 addToggle(sV2, "No Fog", Flags.NoFog, function(s)
     Flags.NoFog = s
@@ -1252,14 +1289,19 @@ end)
 addToggle(sV2, "Remove Water", Flags.RemoveWater, function(s)
     Flags.RemoveWater = s
     local terrain = workspace:FindFirstChildOfClass("Terrain")
-    if terrain then pcall(function() terrain.WaterWaveSize = s and 0 or 0.1; terrain.WaterTransparency = s and 1 or 0.1 end) end
+    if terrain then
+        pcall(function()
+            terrain.WaterWaveSize = s and 0 or 0.1
+            terrain.WaterTransparency = s and 1 or 0.1
+        end)
+    end
 end)
 addToggle(sV2, "FPS Boost", Flags.FPSBoost, function(s)
     Flags.FPSBoost = s
     for _, v in ipairs(workspace:GetDescendants()) do
-        if v:IsA("ParticleEmitter") or v:IsA("Trail") then v.Enabled = not s end
+        if v:IsA("ParticleEmitter") or v:IsA("Trail") then pcall(function() v.Enabled = not s end) end
     end
-    if s and setfpscap then setfpscap(240) end
+    if s and setfpscap then pcall(setfpscap, 240) end
 end)
 
 ------------- SHOP -----------
@@ -1323,7 +1365,7 @@ end))
 addToggle(sM, "Auto Rejoin (kick)", Flags.AutoRejoin, function(s)
     Flags.AutoRejoin = s
     if not s then return end
-    LP.OnTeleport:Connect(function(state)
+    connections[#connections + 1] = LP.OnTeleport:Connect(function(state)
         if state == Enum.TeleportState.Failed then TeleportService:Teleport(game.PlaceId, LP) end
     end)
 end)
@@ -1344,9 +1386,44 @@ addButton(sM2, "Destruir Hub", function()
     gui:Destroy()
     if getgenv then getgenv().redzUnload = nil; getgenv().redzLoaded = false end
 end, true)
-addLabel(sM2, "redz Hub " .. VERSION .. " — keybind RightShift para abrir/fechar")
+addLabel(sM2, "redz Hub " .. VERSION .. " - use o botao R para abrir/fechar")
 
 --======================= KEYBIND / INIT ======================
+-- botao flutuante (mobile)
+local floatBtn = make("TextButton", {
+    Text = "R", Font = Enum.Font.GothamBlack, TextSize = 15, TextColor3 = Theme.text,
+    BackgroundColor3 = Theme.accent, Size = UDim2.new(0, 36, 0, 36),
+    Position = UDim2.new(0, 16, 0, 54), AutoButtonColor = false, Parent = gui,
+})
+corner(floatBtn, 18)
+stroke(floatBtn, Theme.stroke)
+do
+    local d, moved, sp, sm
+    floatBtn.InputBegan:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+            d = true; moved = false; sm = i.Position; sp = floatBtn.Position
+        end
+    end)
+    connections[#connections + 1] = UIS.InputChanged:Connect(function(i)
+        if not d then return end
+        if i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch then
+            local delta = i.Position - sm
+            if delta.Magnitude > 6 then moved = true end
+            floatBtn.Position = UDim2.new(sp.X.Scale, sp.X.Offset + delta.X, sp.Y.Scale, sp.Y.Offset + delta.Y)
+        end
+    end)
+    connections[#connections + 1] = UIS.InputEnded:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+            if d and not moved then
+                win.Visible = not win.Visible
+                wm.Visible = win.Visible
+            end
+            d = false
+        end
+    end)
+end
+
+-- keybind PC
 connections[#connections + 1] = UIS.InputBegan:Connect(function(i, gp)
     if gp then return end
     if i.KeyCode == Enum.KeyCode.RightShift then
@@ -1364,7 +1441,6 @@ closeBtn.MouseButton1Click:Connect(function()
     wm.Visible = true
 end)
 
--- restaura velocidade base e evita quebra em respawn
 LP.CharacterAdded:Connect(function(c)
     c:WaitForChild("Humanoid")
     task.wait(0.4)
